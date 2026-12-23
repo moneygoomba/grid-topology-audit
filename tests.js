@@ -1,0 +1,29 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {test}=require('node:test');
+const C=require('./core'),F=require('./fixtures');
+const check=i=>C.audit(F.snapshot(i));
+const codes=r=>r.findings.map(f=>f.code).sort();
+const cut=(r,id)=>r.cuts.find(c=>c.id===id).kw;
+test('baseline demand partition and components',()=>{const r=check(0);assert.deepEqual([r.totalKw,r.reachableKw,r.possibleKw,r.islandKw],[1000,1000,0,0]);assert.equal(r.components.length,2);assert.equal(r.findings.length,0);});
+test('open/current and voltage/model conflicts are independent',()=>{const r=check(1);assert.deepEqual(codes(r),['LOAD_ISLAND','OPEN_CURRENT','VOLTAGE_NO_PATH']);assert.equal(r.islandKw,280);assert.equal(r.status.l2,'island');assert.equal(r.paths.l2,null);});
+test('unknown excludes definitive path but permits candidate path',()=>{const r=check(2);assert.deepEqual([r.reachableKw,r.possibleKw,r.islandKw],[720,280,0]);assert.equal(r.status.l2,'possible');assert.ok(r.paths.l2.edges.includes('tie'));assert.equal(r.paths.l2.source,'s2');assert.deepEqual(codes(r),['LOAD_UNKNOWN','STATUS_UNKNOWN']);});
+test('multiple sources in same component is explicit',()=>{const r=check(3);assert.equal(r.components.length,1);assert.deepEqual(r.components[0].sources,['s1','s2']);assert.ok(codes(r).includes('MULTI_SOURCE'));assert.equal(cut(r,'inA'),0);});
+test('graph cycle witness contains independent chord and path',()=>{const r=check(4);assert.equal(r.cycles.length,1);assert.deepEqual(new Set(r.cycles[0].edges),new Set(['ab','ax','bx']));assert.equal(r.cycles[0].edges.length,r.cycles[0].nodes.length);assert.ok(codes(r).includes('LOOP'));});
+test('cycle lowers counterfactual cut impact',()=>{assert.equal(cut(check(0),'ab'),280);assert.equal(cut(check(4),'ab'),0);});
+test('restored frame is an exact baseline graph',()=>assert.deepEqual(F.snapshot(5),F.snapshot(0)));
+test('baseline cut impacts are sorted and correct',()=>assert.deepEqual(check(0).cuts.map(c=>[c.id,c.kw]),[['inA',700],['f1',420],['inB',300],['ab',280],['f2',280],['fs',180],['f3',120],['bx',0]]));
+test('path selection is deterministic under input edge reordering',()=>{const g=F.snapshot(3),r=C.audit(g);g.edges.reverse();assert.deepEqual(C.audit(g).paths,r.paths);});
+test('zero current on a closed edge is not a contradiction',()=>{const g=F.snapshot(0);g.edges[0].currentA=0;assert.equal(C.audit(g).findings.length,0);});
+test('unavailable sources are excluded; no source is explicit',()=>{const g=F.snapshot(0);g.nodes.filter(n=>n.type==='source').forEach(n=>{n.available=false;n.voltagePu=null;});const r=C.audit(g);assert.equal(r.reachableKw,0);assert.equal(r.islandKw,1000);assert.ok(codes(r).includes('NO_SOURCE'));});
+test('low voltage despite a confirmed path is a warning',()=>{const g=F.snapshot(0);g.nodes.find(n=>n.id==='l1').voltagePu=.03;assert.ok(codes(C.audit(g)).includes('VOLTAGE_LOW_PATH'));});
+test('unknown tie between disconnected source components flags possible multi-source',()=>{const g=F.snapshot(0);g.edges.find(e=>e.id==='tie').status='unknown';const r=C.audit(g);assert.ok(codes(r).includes('POSSIBLE_MULTI_SOURCE'));assert.ok(!codes(r).includes('MULTI_SOURCE'));});
+test('parallel edges create a valid independent cycle',()=>{const g=F.snapshot(0);g.edges.push({id:'parallel',label:'Parallel',a:'a',b:'b',status:'closed'});assert.equal(C.audit(g).cycles.length,1);});
+test('audit does not mutate its input and snapshot allocations are independent',()=>{const a=F.snapshot(0),before=JSON.stringify(a);C.audit(a);assert.equal(JSON.stringify(a),before);a.edges[0].status='open';assert.equal(F.snapshot(0).edges[0].status,'closed');});
+test('invalid node, edge, measurement, status and frame are rejected',()=>{for(const mutate of [g=>g.nodes.push(g.nodes[0]),g=>g.edges[0].a='missing',g=>g.edges[0].b=g.edges[0].a,g=>g.edges[0].status='half',g=>g.nodes[0].available='yes',g=>g.nodes[0].voltagePu=NaN,g=>g.nodes[0].demandKw=-1,g=>g.edges[0].currentA=Infinity,g=>g.edges.push(g.edges[0])]){const g=F.snapshot(0);mutate(g);assert.throws(()=>C.audit(g));}assert.throws(()=>F.snapshot(-1));});
+test('all fixtures satisfy conservation of modeled demand and valid path witnesses',()=>{for(let i=0;i<F.frames.length;i++){const g=F.snapshot(i),r=C.audit(g);assert.equal(r.reachableKw+r.possibleKw+r.islandKw,r.totalKw);const es=new Map(g.edges.map(e=>[e.id,e]));for(const [id,p] of Object.entries(r.paths)){if(!p)continue;assert.equal(p.nodes.at(-1),id);assert.ok(r.sources.includes(p.source));assert.equal(p.nodes.length,p.edges.length+1);p.edges.forEach((e,j)=>{const edge=es.get(e);assert.ok(edge);assert.notEqual(edge.status,'open');if(r.status[id]==='reachable')assert.equal(edge.status,'closed');assert.deepEqual(new Set([edge.a,edge.b]),new Set(p.nodes.slice(j,j+2)));});}}});
+test('deterministic independent cut cross-check across 40 generated graphs',()=>{
+  let rng=17;function pick(n){rng=(Math.imul(rng,1664525)+1013904223)>>>0;return rng%n;}
+  function independent(g,omit){const reached=new Set(g.nodes.filter(n=>n.type==='source'&&n.available).map(n=>n.id));let again=true;while(again){again=false;for(const e of g.edges){if(e.id===omit||e.status!=='closed')continue;if(reached.has(e.a)&&!reached.has(e.b)){reached.add(e.b);again=true;}if(reached.has(e.b)&&!reached.has(e.a)){reached.add(e.a);again=true;}}}return reached;}
+  for(let k=0;k<40;k++){const g={nodes:Array.from({length:8},(_,i)=>({id:'n'+i,label:'N'+i,type:i<2?'source':'load',available:i===0||k%2===0,demandKw:i<2?0:i*10})),edges:[]};for(let a=0;a<8;a++)for(let b=a+1;b<8;b++)if(pick(3)===0)g.edges.push({id:a+'-'+b,label:a+'-'+b,a:'n'+a,b:'n'+b,status:['closed','closed','open','unknown'][pick(4)]});const r=C.audit(g),initial=independent(g);for(const c of r.cuts){const final=independent(g,c.id),expected=g.nodes.filter(n=>initial.has(n.id)&&!final.has(n.id)).reduce((s,n)=>s+n.demandKw,0);assert.equal(c.kw,expected);}}
+});

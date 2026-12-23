@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>GridTrace | Topology Audit</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top"><div class="brand"><div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 36 36"><path d="M5 9h10l7 9h9M5 27h10l7-9M15 9v18" fill="none" stroke="currentColor" stroke-width="2.7"/><circle cx="5" cy="9" r="3" fill="currentColor"/><circle cx="5" cy="27" r="3" fill="currentColor"/><circle cx="31" cy="18" r="3" fill="currentColor"/></svg></div><div><strong>GRIDTRACE</strong><span>TOPOLOGY AUDIT / LAB 01</span></div></div><div class="top-spacer"></div><span class="pill cyan"><span class="status-dot"></span> OFFLINE</span><span class="pill amber">FICTIONAL NETWORK</span><button id="export" class="button secondary">Export audit <span aria-hidden="true">↓</span></button></header>
+<main>
+<div class="heading"><div><div class="eyebrow">SYNTHETIC DISTRIBUTION NETWORK / GT–01</div><h1>Observe the graph.<br><span>Explain the discrepancy.</span></h1><p>Explore confirmed and possible source paths, independent graph loops, inconsistent observations, and modeled demand sensitivity. No electrical-state claim.</p></div><div class="heading-note"><strong>Graph ≠ electrical state</strong><span>Reachability is based on modeled source availability and edge states only. Not an operational or switching tool.</span></div></div>
+<section class="metrics" aria-label="Audit summary">
+<div class="metric"><div class="eyebrow">MODELED DEMAND</div><strong id="total">—</strong><span>kW across fictional consuming nodes</span><div class="meter"><i class="definite" id="reachbar"></i><i class="possible" id="possiblebar"></i><i class="island" id="islandbar"></i></div></div>
+<div class="metric"><div class="eyebrow">CONFIRMED PATH</div><strong class="teal" id="reachable">—</strong><span id="reachsub">of modeled demand</span></div>
+<div class="metric"><div class="eyebrow">UNKNOWN / ISLAND</div><strong class="gold" id="uncertain">—</strong><span id="unsub">possible-only and disconnected</span></div>
+<div class="metric"><div class="eyebrow">AUDIT FINDINGS</div><strong id="findingCount">—</strong><span id="findingSub">based on graph and observations</span></div>
+</section>
+<section class="replay panel">
+<div class="replay-top"><div><div class="eyebrow">SCENARIO REPLAY</div><h2 id="frameName">—</h2><p id="frameSummary">—</p></div><div class="replay-actions"><button id="previous" aria-label="Previous scenario" class="button secondary">←</button><button id="play" aria-label="Play scenario replay" class="button primary">▶ Play</button><button id="next" aria-label="Next scenario" class="button secondary">→</button><span class="time-code" id="frameTime">00:00</span></div></div>
+<div id="timeline" class="timeline" role="group" aria-label="Choose scenario"></div>
+</section>
+<div class="workbench">
+<section class="panel diagram">
+<div class="panel-head"><div><div class="eyebrow">01 / ONE-LINE</div><h2>Network topology</h2><p>Choose a node or edge to inspect its modeled evidence.</p></div><button id="clearSelection" class="button secondary">Clear highlight</button></div>
+<div class="legend"><span><i class="line closed"></i> Closed</span><span><i class="line open"></i> Open</span><span><i class="line unknown"></i> Unknown</span><span><i class="symbol reachable"></i> Confirmed path</span><span><i class="symbol possible"></i> Possible only</span><span><i class="symbol island"></i> No path</span></div>
+<div class="svg-wrap"><svg id="network" viewBox="0 0 900 428" role="group" aria-label="Interactive synthetic one-line diagram"></svg></div>
+<div class="map-footer"><span><i class="status-dot"></i> SVG / not to scale</span><span id="componentText">—</span><span>Tab + Enter selects</span></div>
+</section>
+<aside class="panel evidence">
+<div class="panel-head"><div><div class="eyebrow">02 / EVIDENCE</div><h2>Audit findings</h2><p>Deterministic graph and data checks.</p></div><div id="auditBadge" class="audit-badge">—</div></div>
+<div class="filters" role="group" aria-label="Filter audit findings"><button class="filter active" data-filter="all">All</button><button class="filter" data-filter="critical">Critical</button><button class="filter" data-filter="warning">Warning</button></div>
+<div id="findings" class="finding-list" aria-live="polite"></div>
+</aside>
+</div>
+<div class="detail-grid">
+<section class="panel inspector"><div class="panel-head"><div><div class="eyebrow">03 / INSPECTOR</div><h2 id="inspectorTitle">Select a network entity</h2><p>Review graph-derived facts and observation provenance.</p></div><span class="pill cyan" id="inspectorTag">GRAPH</span></div><div id="inspector" class="inspector-body" aria-live="polite"></div></section>
+<section class="panel sensitivity"><div class="panel-head"><div><div class="eyebrow">04 / SENSITIVITY</div><h2>Single-edge cut impact</h2><p>Counterfactual graph disconnect, not an action to perform.</p></div><span class="pill">kW</span></div><div class="table-wrap"><table><thead><tr><th>Confirmed edge</th><th>Newly disconnected demand</th><th>Nodes</th></tr></thead><tbody id="cuts"></tbody></table></div></section>
+</div>
+<footer><strong>GRIDTRACE</strong><span>Synthetic portfolio laboratory • no network calls • no connected equipment</span><span>Model-derived consistency only</span></footer>
+</main><script src="core.js"></script><script src="fixtures.js"></script><script src="app.js"></script></body></html>
